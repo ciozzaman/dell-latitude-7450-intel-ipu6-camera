@@ -401,9 +401,60 @@ exact patch contents, scope and validation notes.
 
 See [RELATED-REPORTS.md](docs/RELATED-REPORTS.md) for external reports covering USBIO/ACPI, OV02E10, GNOME Snapshot, PipeWire and GStreamer issues.
 
+## AI assistance, verification and limitations
+
+### AI assistance and authorship
+
+This repository was developed with substantial assistance from
+OpenAI ChatGPT. ChatGPT contributed extensively to the technical
+investigation, analysis of diagnostic logs and source code, development
+and review of local code and patches, troubleshooting scripts, and
+preparation of the documentation.
+
+The repository owner provided the test hardware and diagnostic
+outputs, executed the commands, made decisions about which changes
+to apply, and verified the observed working configuration.
+
+The owner does not claim to have independently designed or
+expert-reviewed every technical implementation detail. The repository
+is an account of a collaborative, AI-assisted troubleshooting process,
+not a claim of independent professional kernel or camera-driver
+development.
+
+### Verification scope
+
+The reported working configuration was observed on one Dell Latitude
+7450 with the specific hardware, firmware, Ubuntu release, kernel,
+Camera HAL and userspace components documented in this repository.
+
+Successful operation on this machine does not establish compatibility
+with other Latitude 7450 revisions, other IPU6 laptops, different
+sensors, kernels, firmware versions or software combinations.
+
+AI-generated suggestions and code can contain errors or omit relevant
+hardware-specific considerations. The included patches, scripts and
+diagnostic interpretations should therefore be reviewed rather than
+treated as authoritative or universally applicable instructions.
+
+### Risks and warranty
+
+Some procedures documented here modify kernel sources, build or install
+software, change system services, or alter camera configuration.
+Applying them on another system may cause camera failure, software
+instability, boot problems or other unintended effects.
+
+Users are responsible for reviewing commands, understanding their
+effects, keeping backups and retaining a known-good recovery or boot
+option before making system-level changes.
+
+The repository is provided "AS IS", without a guarantee that its
+instructions or code will work on another system. No ongoing technical
+support or compatibility guarantee is offered. See the repository
+licence for the applicable warranty disclaimer.
+
 ## Credits and upstreaming
 
-This is an independently documented, device-specific workaround assembled from local kernel, Intel IPU6, GStreamer, PipeWire, V4L2 and GNOME Snapshot debugging. It is not an official Dell, Canonical, Intel or GNOME solution.
+This is a device-specific configuration documented with substantial assistance from OpenAI ChatGPT. It is not an official Dell, Canonical, Intel or GNOME solution.
 
 Before submitting upstream bug reports, reduce the issue to the smallest relevant component and include sanitized logs, exact hardware IDs, kernel version, module versions and reproduction steps. Do not publish private serial numbers, machine UUIDs, account names, personal paths, full ACPI tables or unrelated diagnostic data.
 
