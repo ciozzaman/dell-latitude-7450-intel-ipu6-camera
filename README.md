@@ -397,6 +397,10 @@ presence of PSYS do not establish causality.
 See [GNOME Snapshot patch provenance](docs/SNAPSHOT-PATCHES.md)
 and [local kernel changes](docs/KERNEL-CUSTOM-PATCHES.md) for the
 exact patch contents, scope and validation notes.
+## Related reports
+
+See [RELATED-REPORTS.md](docs/RELATED-REPORTS.md) for external reports covering USBIO/ACPI, OV02E10, GNOME Snapshot, PipeWire and GStreamer issues.
+
 ## Credits and upstreaming
 
 This is an independently documented, device-specific workaround assembled from local kernel, Intel IPU6, GStreamer, PipeWire, V4L2 and GNOME Snapshot debugging. It is not an official Dell, Canonical, Intel or GNOME solution.
