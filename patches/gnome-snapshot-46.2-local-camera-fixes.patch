@@ -1,0 +1,61 @@
+--- a/aperture/src/camera.rs
++++ b/aperture/src/camera.rs
+@@ -145,13 +145,8 @@
+         previous: Option<&gst::Element>,
+     ) -> Result<Option<(gst::Element, gst::Element)>, glib::BoolError> {
+         let device = self.device();
+-        let Some(previous) = previous else {
+-            return create_element(&device);
+-        };
+-        match device.reconfigure_element(previous) {
+-            Ok(_) => Ok(None),
+-            Err(_) => create_element(&device),
+-        }
++        let _ = previous;
++        create_element(&device)
+     }
+ }
+ 
+--- a/aperture/src/device_provider.rs
++++ b/aperture/src/device_provider.rs
+@@ -207,7 +207,7 @@
+         let cameras = provider
+             .devices()
+             .iter()
+-            .filter(|d| d.device_class() == "Video/Source")
++            .filter(|d| Self::is_camera_device(d))
+             .map(crate::Camera::new)
+             .collect::<Vec<_>>();
+         let n_items = cameras.len() as u32;
+@@ -324,6 +324,22 @@
+         self.emit_by_name::<()>("camera-removed", &[&camera]);
+     }
+ 
++    fn is_camera_device(device: &gst::Device) -> bool {
++        if device.device_class() != "Video/Source" {
++            return false;
++        }
++
++        let is_isys = if let Some(properties) = device.properties() {
++            properties
++                .get::<String>("api.v4l2.cap.driver")
++                .is_ok_and(|driver| driver == "isys")
++        } else {
++            false
++        };
++
++        !is_isys
++    }
++
+     fn handle_message(&self, msg: &gst::Message) {
+         let imp = self.imp();
+         match msg.view() {
+@@ -338,7 +354,7 @@
+             gst::MessageView::DeviceAdded(e) => {
+                 if let Some(s) = e.structure() {
+                     if let Ok(device) = s.get::<gst::Device>("device") {
+-                        if "Video/Source" == device.device_class() {
++                        if Self::is_camera_device(&device) {
+                             let device = crate::Camera::new(&device);
+                             if !imp.has_camera(&device) {
+                                 // We ignore/filter IR cameras.
