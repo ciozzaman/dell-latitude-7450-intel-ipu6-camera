@@ -1,0 +1,315 @@
+--- a/drivers/usb/misc/usbio.c
++++ b/drivers/usb/misc/usbio.c
+@@ -338,8 +338,17 @@
+ 		return -EPROTO;
+ 	}
+ 
+-	if (bpkt->header.flags & USBIO_PKTFLAG_ERR)
++	if (bpkt->header.flags & USBIO_PKTFLAG_ERR) {
++		unsigned int data_len;
++
++		data_len = min_t(unsigned int, bpkt_len,
++				 act - sizeof(*bpkt));
++		dev_err(usbio->dev,
++			"USBIO error response: actual=%d header=%*phN declared_len=%u data=%*phN\n",
++			act, (int)sizeof(bpkt->header), &bpkt->header,
++			(unsigned int)bpkt_len, data_len, bpkt->data);
+ 		return -EREMOTEIO;
++	}
+ 
+ 	if (ibuf_len < bpkt_len)
+ 		return -ENOSPC;
+@@ -496,7 +505,9 @@
+ 	dev_dbg(usbio->dev, "I2C Busses: %d\n", usbio->nr_i2c_buses);
+ 
+ 	for (unsigned int i = 0; i < usbio->nr_i2c_buses; i++) {
+-		dev_dbg(usbio->dev, "\tBus%d caps: %#02x\n", i2c[i].id, i2c[i].caps);
++		dev_info(usbio->dev,
++			 "I2C descriptor: index=%u firmware_id=%u caps=%#02x\n",
++			 i, i2c[i].id, i2c[i].caps);
+ 		usbio_add_client(usbio, USBIO_I2C_CLIENT, i, &i2c[i]);
+ 	}
+ 
+@@ -745,8 +756,19 @@
+ 		return;
+ 
+ 	acpi_dev_for_each_child(parent, usbio_match_device_ids, &wd);
+-	if (wd.adev)
++
++	dev_info(dev, "ACPI bind: bus_id=%u parent=%s selected=%s uid=%s\n",
++		 adev->id,
++		 acpi_device_hid(parent),
++		 wd.adev ? acpi_device_hid(wd.adev) : "NONE",
++		 wd.adev && acpi_device_uid(wd.adev) ?
++		 acpi_device_uid(wd.adev) : "NONE");
++
++	if (wd.adev) {
+ 		ACPI_COMPANION_SET(dev, wd.adev);
++		dev_info(dev, "ACPI bind result: handle=%s\n",
++			 acpi_device_bid(ACPI_COMPANION(dev)));
++	}
+ }
+ EXPORT_SYMBOL_NS_GPL(usbio_acpi_bind, "USBIO");
+ 
+--- a/drivers/acpi/acpica/dbinput.c
++++ b/drivers/acpi/acpica/dbinput.c
+@@ -88,6 +88,7 @@
+ 	CMD_TRACE,
+ 	CMD_TREE,
+ 	CMD_TYPE,
++	CMD_TEST,
+ #ifdef ACPI_APPLICATION
+ 	CMD_ENABLEACPI,
+ 	CMD_EVENT,
+@@ -105,7 +106,6 @@
+ 	CMD_BACKGROUND,
+ 	CMD_THREADS,
+ 
+-	CMD_TEST,
+ 	CMD_INTERRUPT,
+ #endif
+ };
+@@ -168,6 +168,7 @@
+ 	{"TRACE", 1},
+ 	{"TREE", 0},
+ 	{"TYPE", 1},
++	{"TEST", 1},
+ #ifdef ACPI_APPLICATION
+ 	{"ENABLEACPI", 0},
+ 	{"EVENT", 1},
+@@ -185,7 +186,6 @@
+ 	{"BACKGROUND", 1},
+ 	{"THREADS", 3},
+ 
+-	{"TEST", 1},
+ 	{"INTERRUPT", 1},
+ #endif
+ 	{NULL, 0}
+@@ -283,10 +283,7 @@
+ 	{1, "     Disable", "Disable tracing\n"},
+ 	{1, "     Method", "Enable method execution messages\n"},
+ 	{1, "     Opcode", "Enable opcode execution messages\n"},
+-	{3, "  Test <TestName>", "Invoke a debug test\n"},
+-	{1, "     Objects", "Read/write/compare all namespace data objects\n"},
+-	{1, "     Predefined",
+-	 "Validate all ACPI predefined names (_STA, etc.)\n"},
++	{1, "  Test L1A0", "Read the GNVS L1A0 field (read-only)\n"},
+ 	{1, "  Execute predefined",
+ 	 "Execute all predefined (public) methods\n"},
+ 
+@@ -1154,17 +1151,17 @@
+ 		acpi_db_check_predefined_names();
+ 		break;
+ 
+-	case CMD_TEST:
+-
+-		acpi_db_execute_test(acpi_gbl_db_args[1]);
+-		break;
+-
+ 	case CMD_UNLOAD:
+ 
+ 		acpi_db_unload_acpi_table(acpi_gbl_db_args[1]);
+ 		break;
+ #endif
+ 
++	case CMD_TEST:
++
++		acpi_db_execute_test(acpi_gbl_db_args[1]);
++		break;
++
+ 	case CMD_EXIT:
+ 	case CMD_QUIT:
+ 
+--- a/drivers/acpi/acpica/dbtest.c
++++ b/drivers/acpi/acpica/dbtest.c
+@@ -6,6 +6,8 @@
+  ******************************************************************************/
+ 
+ #include <acpi/acpi.h>
++#include <linux/init.h>
++#include <linux/printk.h>
+ #include "accommon.h"
+ #include "acdebug.h"
+ #include "acnamesp.h"
+@@ -17,6 +19,7 @@
+ 
+ /* Local prototypes */
+ static void acpi_db_test_all_objects(void);
++static void acpi_db_test_l1a0(void);
+ 
+ static acpi_status
+ acpi_db_test_one_object(acpi_handle obj_handle,
+@@ -56,13 +59,13 @@
+  * Test subcommands
+  */
+ static struct acpi_db_argument_info acpi_db_test_types[] = {
+-	{"OBJECTS"},
+-	{"PREDEFINED"},
++	{"L1A0"},
+ 	{NULL}			/* Must be null terminated */
+ };
+ 
+-#define CMD_TEST_OBJECTS        0
+-#define CMD_TEST_PREDEFINED     1
++#define CMD_TEST_OBJECTS        1
++#define CMD_TEST_PREDEFINED     2
++#define CMD_TEST_L1A0           0
+ 
+ #define BUFFER_FILL_VALUE       0xFF
+ 
+@@ -150,11 +153,83 @@
+ 		acpi_db_evaluate_all_predefined_names(NULL);
+ 		break;
+ 
++	case CMD_TEST_L1A0:
++
++		acpi_db_test_l1a0();
++		break;
++
+ 	default:
+ 		break;
+ 	}
+ }
+ 
++
++/*******************************************************************************
++ *
++ * FUNCTION:    acpi_db_test_l1a0
++ *
++ * DESCRIPTION: Read only the GNVS L1A0 field.
++ *
++ ******************************************************************************/
++
++static void acpi_db_test_l1a0(void)
++{
++	char name[] = "L1A0";
++	struct acpi_namespace_node *node;
++	union acpi_operand_object *obj_desc = NULL;
++
++	acpi_ut_acquire_mutex(ACPI_MTX_INTERPRETER);
++	acpi_ut_acquire_mutex(ACPI_MTX_NAMESPACE);
++
++	node = acpi_db_local_ns_lookup(name);
++	if (node)
++		obj_desc = acpi_ns_get_attached_object(node);
++
++	if (obj_desc &&
++	    (obj_desc->common.descriptor_type != ACPI_DESC_TYPE_OPERAND ||
++	     obj_desc->common.type != ACPI_TYPE_LOCAL_REGION_FIELD ||
++	     !obj_desc->field.region_obj)) {
++		obj_desc = NULL;
++	}
++
++	if (obj_desc)
++		acpi_ut_add_reference(obj_desc);
++
++	acpi_ut_release_mutex(ACPI_MTX_NAMESPACE);
++	acpi_ut_release_mutex(ACPI_MTX_INTERPRETER);
++
++	if (!node) {
++		pr_info("READL1: L1A0 not found\n");
++		return;
++	}
++
++	if (!obj_desc) {
++		pr_info("READL1: L1A0 missing or not a RegionField\n");
++		return;
++	}
++
++	acpi_db_test_field_unit_type(obj_desc);
++}
++
++/*******************************************************************************
++ *
++ * FUNCTION:    acpi_db_l1a0_late_init
++ *
++ * DESCRIPTION: Automatically read the GNVS L1A0 field after ACPI init.
++ *
++ ******************************************************************************/
++
++static int __init acpi_db_l1a0_late_init(void)
++{
++	pr_info("READL1: automatic GNVS diagnostic starting\n");
++	acpi_db_test_l1a0();
++	pr_info("READL1: automatic GNVS diagnostic finished\n");
++
++	return 0;
++}
++late_initcall(acpi_db_l1a0_late_init);
++
++
+ /*******************************************************************************
+  *
+  * FUNCTION:    acpi_db_test_all_objects
+@@ -728,7 +803,7 @@
+  *
+  * RETURN:      Status
+  *
+- * DESCRIPTION: Test read/write on a named field unit.
++ * DESCRIPTION: Read-only diagnostic for the GNVS L1A0 field.
+  *
+  ******************************************************************************/
+ 
+@@ -754,17 +829,46 @@
+ 		acpi_ut_acquire_mutex(ACPI_MTX_INTERPRETER);
+ 		acpi_ut_acquire_mutex(ACPI_MTX_NAMESPACE);
+ 
+-		/* Exercise read-then-write */
++		/*
++		 * Temporary read-only diagnostic for the GNVS L1A0 field.
++		 * Refuse all fields except the exact expected GNVS location.
++		 */
++		ret_buffer_desc = NULL;
+ 
+-		status =
+-		    acpi_ex_read_data_from_field(NULL, obj_desc,
+-						 &ret_buffer_desc);
+-		if (status == AE_OK) {
+-			acpi_ex_write_data_to_field(ret_buffer_desc, obj_desc,
+-						    NULL);
+-			acpi_ut_remove_reference(ret_buffer_desc);
++		if (region_obj->region.space_id != ACPI_ADR_SPACE_SYSTEM_MEMORY ||
++		    region_obj->region.address != 0x51CF3000 ||
++		    region_obj->region.length != 0xDAC ||
++		    !(region_obj->region.flags & AOPOBJ_DATA_VALID) ||
++		    obj_desc->common_field.bit_length != 16 ||
++		    obj_desc->common_field.base_byte_offset != 0x62A) {
++			pr_info(
++			    "READL1: REFUSED - GNVS/Field metadata mismatch\n");
++			status = AE_BAD_PARAMETER;
++			goto readl1_unlock;
+ 		}
+ 
++		status = acpi_ex_read_data_from_field(NULL, obj_desc,
++						      &ret_buffer_desc);
++
++		if (ACPI_SUCCESS(status)) {
++			if (!ret_buffer_desc ||
++			    ret_buffer_desc->common.type != ACPI_TYPE_INTEGER) {
++				pr_info(
++				    "READL1: unexpected return object type\n");
++				status = AE_TYPE;
++			} else {
++				pr_info("READL1: L1A0 = 0x%04X\n",
++				    (u32)ret_buffer_desc->integer.value);
++			}
++		} else {
++			pr_info("READL1: read failed, status=%s\n",
++				       acpi_format_exception(status));
++		}
++
++		if (ret_buffer_desc)
++			acpi_ut_remove_reference(ret_buffer_desc);
++
++readl1_unlock:
+ 		acpi_ut_release_mutex(ACPI_MTX_NAMESPACE);
+ 		acpi_ut_release_mutex(ACPI_MTX_INTERPRETER);
+ 
+--- a/drivers/media/pci/intel/ipu6/Makefile
++++ b/drivers/media/pci/intel/ipu6/Makefile
+@@ -21,3 +21,5 @@
+ 				ipu6-isys-dwc-phy.o
+ 
+ obj-$(CONFIG_VIDEO_INTEL_IPU6)	+= intel-ipu6-isys.o
++
++obj-$(CONFIG_VIDEO_INTEL_IPU6) += psys/
