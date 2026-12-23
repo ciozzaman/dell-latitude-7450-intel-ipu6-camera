@@ -1,0 +1,11 @@
+build/
+target/
+*.o
+*.ko
+*.so
+*.deb
+*.dsc
+*.changes
+*.buildinfo
+*.log
+.env
