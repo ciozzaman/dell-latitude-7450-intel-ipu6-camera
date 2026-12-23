@@ -88,3 +88,28 @@ patch -p1 < /path/to/kernel-local-diagnostics.patch
 
 
 ```
+
+## 6. Interpretation and limitations
+
+This patch is a record of differences between the inspected local
+kernel source tree and the matching Ubuntu HWE source baseline.
+It is not a ready-made camera fix and is not evidence that each
+change is needed to make the camera work.
+
+In particular:
+
+- USBIO logging improves observability; it does not demonstrate
+  that USB transfers were repaired.
+- The `L1A0` diagnostic is an investigative, read-only addition.
+  The observed value `0x0010` does not prove that the field caused
+  the camera failure.
+- Adding `psys/` to the IPU6 Makefile changes which code is built.
+  The presence of the PSYS module does not prove that PSYS is
+  required for the video-capture path.
+- Ubuntu HWE changes described above are part of the baseline and
+  are not local changes represented by this patch.
+
+Treat this patch as a provenance and reproducibility record.
+Review it against the exact source version before applying it to
+another kernel tree. Do not apply it to a running system merely
+because the documented camera configuration works.

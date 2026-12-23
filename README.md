@@ -360,6 +360,43 @@ A successful stream test and an active relay do not by themselves prove that Sna
 - `config/nr-off.conf` — systemd drop-in.
 - `docs/VALIDATION.md` — concise validation and evidence notes.
 
+## Observed camera path, workarounds and diagnostics
+
+The repository records a working configuration, but not every local
+modification is established as a prerequisite for every IPU6 system.
+
+### Camera capture path
+
+The observed capture path uses the OV02E10 sensor, Intel IPU6 camera
+stack and HAL, `icamerasrc`, `v4l2-relayd` and `v4l2loopback`.
+The relay exposes the camera as a conventional V4L2 device.
+
+### Workarounds used by the tested configuration
+
+- `src/nr-off.c` is a userspace Camera HAL shim. It is loaded through
+  the systemd drop-in for `v4l2-relayd@default` only; it is not a
+  kernel modification or a system-wide preload.
+- `src/snapshot-copy.c` is a GStreamer shim used by the Snapshot
+  launcher. It sets `pipewiresrc`'s `always-copy` property and is
+  scoped to that application process.
+- The local GNOME Snapshot patch filters internal IPU6 `isys` nodes
+  and recreates the source element when switching cameras.
+
+These workarounds were used and tested on the documented machine.
+Their necessity and compatibility on other hardware or software
+versions have not been established.
+
+### Diagnostic and investigative changes
+
+The local kernel patch records USBIO logging, an ACPI GNVS read-only
+diagnostic and the local PSYS build inclusion. These changes must not
+be interpreted as demonstrated repairs for the OV02E10 sensor or as
+universal camera requirements. The observed `L1A0` value and the
+presence of PSYS do not establish causality.
+
+See [GNOME Snapshot patch provenance](docs/SNAPSHOT-PATCHES.md)
+and [local kernel changes](docs/KERNEL-CUSTOM-PATCHES.md) for the
+exact patch contents, scope and validation notes.
 ## Credits and upstreaming
 
 This is an independently documented, device-specific workaround assembled from local kernel, Intel IPU6, GStreamer, PipeWire, V4L2 and GNOME Snapshot debugging. It is not an official Dell, Canonical, Intel or GNOME solution.
