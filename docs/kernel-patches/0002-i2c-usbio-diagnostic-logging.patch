@@ -1,0 +1,13 @@
+--- a/drivers/i2c/busses/i2c-usbio.c
++++ b/drivers/i2c/busses/i2c-usbio.c
+@@ -265,6 +265,10 @@
+ 		i2c->speed = max_speed;
+ 	}
+ 
++	dev_info(dev, "I2C config: bus_index=%u caps=%#x speed=%u max_speed=%u quirks=%#lx\n",
++		 i2c->adev->id, i2c_desc->caps, i2c->speed,
++		 max_speed, i2c->quirks);
++
+ 	i2c->adap.owner = THIS_MODULE;
+ 	i2c->adap.class = I2C_CLASS_HWMON;
+ 	i2c->adap.dev.parent = dev;

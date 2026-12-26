@@ -1,0 +1,53 @@
+--- a/drivers/usb/misc/usbio.c
++++ b/drivers/usb/misc/usbio.c
+@@ -338,8 +338,17 @@
+ 		return -EPROTO;
+ 	}
+ 
+-	if (bpkt->header.flags & USBIO_PKTFLAG_ERR)
++	if (bpkt->header.flags & USBIO_PKTFLAG_ERR) {
++		unsigned int data_len;
++
++		data_len = min_t(unsigned int, bpkt_len,
++				 act - sizeof(*bpkt));
++		dev_err(usbio->dev,
++			"USBIO error response: actual=%d header=%*phN declared_len=%u data=%*phN\n",
++			act, (int)sizeof(bpkt->header), &bpkt->header,
++			(unsigned int)bpkt_len, data_len, bpkt->data);
+ 		return -EREMOTEIO;
++	}
+ 
+ 	if (ibuf_len < bpkt_len)
+ 		return -ENOSPC;
+@@ -496,7 +505,9 @@
+ 	dev_dbg(usbio->dev, "I2C Busses: %d\n", usbio->nr_i2c_buses);
+ 
+ 	for (unsigned int i = 0; i < usbio->nr_i2c_buses; i++) {
+-		dev_dbg(usbio->dev, "\tBus%d caps: %#02x\n", i2c[i].id, i2c[i].caps);
++		dev_info(usbio->dev,
++			 "I2C descriptor: index=%u firmware_id=%u caps=%#02x\n",
++			 i, i2c[i].id, i2c[i].caps);
+ 		usbio_add_client(usbio, USBIO_I2C_CLIENT, i, &i2c[i]);
+ 	}
+ 
+@@ -745,8 +756,19 @@
+ 		return;
+ 
+ 	acpi_dev_for_each_child(parent, usbio_match_device_ids, &wd);
+-	if (wd.adev)
++
++	dev_info(dev, "ACPI bind: bus_id=%u parent=%s selected=%s uid=%s\n",
++		 adev->id,
++		 acpi_device_hid(parent),
++		 wd.adev ? acpi_device_hid(wd.adev) : "NONE",
++		 wd.adev && acpi_device_uid(wd.adev) ?
++		 acpi_device_uid(wd.adev) : "NONE");
++
++	if (wd.adev) {
+ 		ACPI_COMPANION_SET(dev, wd.adev);
++		dev_info(dev, "ACPI bind result: handle=%s\n",
++			 acpi_device_bid(ACPI_COMPANION(dev)));
++	}
+ }
+ EXPORT_SYMBOL_NS_GPL(usbio_acpi_bind, "USBIO");
+ 
