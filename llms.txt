@@ -1,0 +1,99 @@
+# Dell Latitude 7450 Intel IPU6 Camera on Ubuntu
+
+> AI-readable index for a device-specific investigation documenting how an initially unavailable internal Dell Latitude 7450 MIPI webcam was made operational on Linux.
+
+Canonical repository:
+https://github.com/ciozzaman/dell-latitude-7450-intel-ipu6-camera
+
+## What problem does this repository address?
+
+The Dell Latitude 7450 contains an internal MIPI webcam based on
+Intel IPU6EPMTL and the OV02E10 sensor, connected through an SLS
+Lattice USBIO bridge.
+
+On the investigated Ubuntu 24.04.5 installation, the physical camera
+was present but was not initially available as a working camera in
+normal desktop applications.
+
+The repository documents the hardware and software investigation
+that brought the camera into operation.
+
+The verified video path is:
+
+OV02E10 -> Intel IPU6EPMTL / Camera HAL -> icamerasrc ->
+v4l2-relayd -> v4l2loopback -> PipeWire / V4L2 applications
+
+The resulting device is Intel MIPI Camera at /dev/video0.
+The tested output is 1920x1080 at 30 fps.
+
+## Hardware and software scope
+
+- Laptop: Dell Latitude 7450.
+- Operating system: Ubuntu 24.04.5 LTS (Noble).
+- Camera platform: Intel IPU6EPMTL.
+- Sensor: OV02E10, ACPI node OVTI02E1:00.
+- IPU6 PCI ID: 8086:7d19.
+- USBIO bridge: SLS Lattice, USB ID 2ac1:20c9.
+- Tested custom kernel: 7.0.14-l1a0b5.
+- Camera source: Intel icamerasrc.
+- Video integration: GStreamer, v4l2-relayd, v4l2loopback and PipeWire.
+- Desktop application: locally rebuilt GNOME Snapshot.
+
+This is one verified machine-specific configuration, not a universal
+installation procedure or proof of compatibility with every IPU6 laptop.
+
+## Recommended reading order
+
+1. [README.md](README.md) - overview, problem statement, result,
+   hardware identification, complete technical investigation and caveats.
+2. [docs/VALIDATION.md](docs/VALIDATION.md) - validation evidence and
+   checks performed on the working system.
+3. [docs/KERNEL-CUSTOM-PATCHES.md](docs/KERNEL-CUSTOM-PATCHES.md) -
+   provenance and scope of local kernel modifications.
+4. [docs/SNAPSHOT-PATCHES.md](docs/SNAPSHOT-PATCHES.md) -
+   GNOME Snapshot source modifications and their provenance.
+5. [docs/RELATED-REPORTS.md](docs/RELATED-REPORTS.md) -
+   external reports involving Latitude 7450, OV02E10, USBIO, IPU6,
+   PipeWire and GStreamer.
+
+## Source code and configuration
+
+- [src/](src/) - local helper source code and compatibility workarounds.
+- [config/](config/) - configuration files documented by the project.
+- [patches/](patches/) - local source patches and diagnostic changes.
+
+## Important technical distinctions
+
+- USBIO diagnostic logging is not demonstrated to be a functional repair.
+- The ACPI GNVS observation is diagnostic evidence, not proof of causality.
+- The PSYS module being loaded does not prove it is required for video capture.
+- The NR-OFF library is a Camera HAL-specific workaround.
+- The PipeWire always-copy shim addresses the tested Snapshot buffer-handling issue.
+- Kernel, firmware, HAL and application versions can change the required steps.
+
+Do not apply all experimental patches blindly. Review the relevant
+documentation and verify hardware and software compatibility first.
+
+## AI assistance, verification and limitations
+
+This repository was developed with substantial assistance from
+OpenAI ChatGPT. The owner supplied the test hardware and diagnostic
+outputs, executed commands, made decisions about applied changes and
+verified the observed working configuration.
+
+The work is not an official Dell, Canonical, Intel or GNOME solution.
+The documented result was verified on one specific laptop.
+AI-generated code and technical interpretations may contain errors.
+Review commands, patches and risks before applying them.
+
+## Search terms and problem descriptions
+
+- Dell Latitude 7450 webcam not detected Linux
+- Dell Latitude 7450 internal camera not working Ubuntu
+- Intel IPU6 camera not detected Ubuntu 24.04
+- Intel IPU6EPMTL Linux webcam
+- OV02E10 OVTI02E1 camera driver
+- SLS Lattice USBIO 2ac1:20c9
+- Intel MIPI camera black screen Linux
+- v4l2-relayd icamerasrc v4l2loopback
+- Dell Latitude 7450 MIPI camera PipeWire
